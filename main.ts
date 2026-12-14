@@ -18,8 +18,12 @@
 
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 
-const name = readdirSync('/input')[0];
-const buf = readFileSync('/input/' + name);
+// The grader mounts /input and /output; the kit's local process
+// driver passes its scratch directories through the environment.
+const inDir = process.env.MAKEFUN_INPUT_DIR || '/input';
+const outDir = process.env.MAKEFUN_OUTPUT_DIR || '/output';
+const name = readdirSync(inDir)[0];
+const buf = readFileSync(inDir + '/' + name);
 const n = buf.length;
 
 // Table sized from the input length; grows if the vocabulary is
@@ -149,14 +153,18 @@ if (nDistinct > 0) {
       else if (c === threshold) ties.push([wordAt(s), s]);
     }
     ties.sort((a, b) => (a[0] < b[0] ? -1 : 1));
-    chosen = greater.concat(
-      ties.slice(0, 10 - greater.length).map((t) => t[1]),
-    );
+    // Carry the already-decoded tie words through, so no word is
+    // decoded twice.
+    chosen = greater
+      .map((s) => [wordAt(s), counts[s]])
+      .concat(ties.slice(0, 10 - greater.length).map((t) => [t[0], counts[t[1]]]));
   }
-  const rows = chosen.map((s) => [wordAt(s), counts[s]]);
+  const rows = nDistinct <= 10
+    ? chosen.map((s) => [wordAt(s), counts[s]])
+    : chosen;
   rows.sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1));
   out = rows.map(([w, c]) => w + ' ' + c).join('\n') + '\n';
 }
 
 const outName = name.endsWith('.in') ? name.slice(0, -3) + '.out' : name + '.out';
-writeFileSync('/output/' + outName, out);
+writeFileSync(outDir + '/' + outName, out);
